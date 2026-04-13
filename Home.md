@@ -3,7 +3,7 @@
 > **"OpenGL can. I will."**
 > 「OpenGL 能, 我來。」
 
-**Macbear 3D** is a lightweight, high-performance 3D rendering engine built specifically for **Flutter**, leveraging the power of **OpenGL ES 2.0 (via ANGLE)**. It provides close-to-metal access with powerful high-level abstractions for modern mobile and web applications.
+**Macbear 3D** is a lightweight, high-performance 3D rendering engine built specifically for **Flutter**, leveraging the power of **OpenGL ES 3.0 (via ANGLE)**. It provides close-to-metal access with powerful high-level abstractions for modern mobile and web applications.
 
 ## 🌟 Key Features
 
