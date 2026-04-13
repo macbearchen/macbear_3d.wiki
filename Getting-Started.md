@@ -6,7 +6,7 @@ Follow these steps to set up Macbear 3D in your Flutter environment.
 
 - **Flutter SDK**: Ensure you have a recent version of Flutter installed.
 - **Dart SDK**: Compatible with Dart 3.x.
-- **ANGLE Support**: The engine uses `flutter_angle` which relies on ANGLE for OpenGL ES 2.0 support.
+- **ANGLE Support**: The engine uses `flutter_angle` which relies on ANGLE for OpenGL ES 3.0 support.
 
 ## ⚙️ Installation
 
