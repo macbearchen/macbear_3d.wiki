@@ -1,0 +1,48 @@
+# Core Architecture
+
+Macbear 3D follows a scene-graph architecture with a robust central engine managing the lifecycle and rendering.
+
+## 🏗 Key Components
+
+### `M3AppEngine` (Singleton)
+The `M3AppEngine` is the heart of the application. It manages:
+- **Initialization**: Sets up the ANGLE context and `FlutterAngleTexture`.
+- **Main Loop**: Uses a Flutter Ticker to drive the update and render cycles.
+- **Scene Management**: Handles scene switching and lifecycle.
+- **Resource Management**: Integrates with `M3ResourceManager`.
+- **Input Routing**: Dispatches touch and keyboard events to the active scene.
+
+### `M3RenderEngine`
+Responsible for the actual OpenGL ES commands:
+- **Viewport Management**: Handles device pixel ratio and resizing.
+- **Rendering Passes**: High-level methods for shadow mapping, scene rendering, and 2D overlays.
+- **Performance Stats**: Tracks vertices, triangles, and draw calls.
+
+### `M3Scene`
+An abstract base class for defining your 3D world:
+- **Camera & Light**: Every scene has at least one camera and a directional light with shadow support.
+- **Entity Management**: A collection of `M3Entity` objects.
+- **Update Logic**: Overridable `update(double delta)` for frame-by-frame logic.
+- **Rendering Hooks**: Methods to customize rendering of solid models, wireframes, and helpers.
+
+### `M3Entity` & `Transform`
+- **Entity**: A node in the scene that has a `M3Mesh` and a `ReflectionProbe`.
+- **Transform**: Manages position, rotation (as `Quaternion`), and scale. It maintains the hierarchical world matrix.
+- **Bounding Volumes**: Automatic calculation of AABB and Bounding Spheres for frustum culling.
+
+## 🔄 The Life of a Frame
+
+1. **Ticker Update**: Flutter signals a new frame.
+2. **Input Processing**: Input events are updated.
+3. **Physics Step**: `M3PhysicsEngine` simulates the next step (interpolated for smoothness).
+4. **Scene Update**: `activeScene.update()` is called for custom logic.
+5. **Render Shadow Map**: A depth-only pass for shadow casting lights.
+6. **Render Scene**:
+   - Frustum Culling.
+   - Solid pass (with PBR/IBL if enabled).
+   - Reflection pass (additive).
+7. **Render 2D**: Sprites, text, and custom UI overlays.
+8. **Present**: `signalNewFrameAvailable()` informs Flutter the frame is ready.
+
+---
+[[Getting Started]] | [[Rendering Pipeline]]
