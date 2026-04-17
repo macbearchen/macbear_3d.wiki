@@ -16,11 +16,11 @@
 
 ### ✍️ Dynamic 3D Geometry
 - **Native 3D Text Generation**: Custom TTF Parser and Ear-clipping Triangulation with hole support.
-- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, etc.
+- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, and **Height Fields** (terrain).
 
 ### ⚙️ Engine Internals
 - **Scene Graph Architecture**: Entity-Component inspired transform hierarchy.
-- **Integrated Physics**: Deep integration with **OimoPhysics** for asynchronous simulation.
+- **Integrated Physics**: Deep integration with **M3OimoPhysics** for asynchronous simulation.
 - **glTF 2.0 Ready**: Standardized model loading with support for materials and skins.
 
 ## 📖 Navigation

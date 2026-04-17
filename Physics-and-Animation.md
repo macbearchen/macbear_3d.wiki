@@ -2,7 +2,7 @@
 
 Macbear 3D integrates a high-performance physics engine and a robust skeletal animation system.
 
-## ⚙️ Physics Engine (`M3PhysicsEngine`)
+## ⚙️ Physics Engine (`M3OimoPhysics`)
 
 Powered by **OimoPhysics**, the physics engine provides real-time rigid body simulation:
 - **Asynchronous Simulation**: Physics updates on a fixed time step (`1/60s` by default), independent of the rendering frame rate.
@@ -13,7 +13,7 @@ Powered by **OimoPhysics**, the physics engine provides real-time rigid body sim
 ### Key Usage:
 ```dart
 // Adding a dynamic box to the world
-final rb = engine.physicsEngine.addBox(1.0, 1.0, 1.0, position: Vector3(0, 5, 0));
+final rb = M3AppEngine.instance.physicsEngine.addBox(1.0, 1.0, 1.0, position: Vector3(0, 5, 0));
 entity.rigidBody = rb; // Link entity to physics body
 ```
 

@@ -1,6 +1,6 @@
 # Rendering Pipeline
 
-Macbear 3D utilizes a modern, feature-rich rendering pipeline optimized for OpenGL ES 2.0 (via ANGLE).
+Macbear 3D utilizes a modern, feature-rich rendering pipeline optimized for **OpenGL ES 3.0** (via ANGLE).
 
 ## 🎨 Material System (`M3Material`)
 
@@ -11,11 +11,13 @@ The material system defines how surfaces interact with light. Key properties inc
 - **Specular**: Color and intensity of highlights.
 - **Shininess**: Glossiness factor for traditional Blinn-Phong shading.
 - **Reflection**: Strength of the environmental reflection.
+- **Matte Utility**: Use `mtr.setMatte()` to quickly configure a non-reflective, diffuse-only material.
 
 ## ✨ Physically Based Rendering (PBR) & IBL
 
-The engine implements Standard PBR for realistic material behavior:
+The engine implements Standard PBR for realistic material behavior, with optimized rendering passes:
 - **Energy Conservation**: Materials don't reflect more light than they receive.
+- **Opaque Pass Control**: `scene.render(bOnlyOpaque: true)` allows rendering only solid objects, useful for depth-pre-passes or specific optimizations.
 - **Image Based Lighting (IBL)**: Uses environment maps (Cubemaps) to provide realistic ambient lighting and reflections based on the skybox.
 - **Microfacet Model**: Accurately simulates surface variations using metallic and roughness maps.
 

@@ -9,8 +9,8 @@ The engine includes optimized builders for common 3D shapes:
 - **Sphere**: UV-Sphere with configurable subdivisions.
 - **Torus**: Configurable ring geometry.
 - **Cylinder & Capsule**: Essential for character controllers and mechanical parts.
-- **Plane**: Standard quad with tiling support.
-- **Pyramid**: Simple triangular base pyramid.
+- **Plane & HeightField**: Standard quads and grid-based terrains for physical ground.
+- **Pyramid & Octahedron**: `M3OctahedralGeom` is often used for bones and debug dots.
 
 Each primitive generates:
 - **Vertices**: (x, y, z) coordinates.
@@ -37,7 +37,8 @@ For complex assets, Macbear 3D supports the industry-standard **glTF 2.0** forma
 
 ## 📐 Mesh & Geometry Classes
 - `M3Geom`: The raw vertex/index data buffer.
-- `M3Mesh`: Links a `M3Geom` with a `M3Material`.
+- `M3HeightField`: Specialized data structure for terrain height data.
+- `M3Mesh`: Links one or more `M3Geom` (via sub-meshes) with `M3Material`. Support for `multi-M3SubMesh` allows complex objects within a single mesh.
 - `M3Entity`: The instance in the scene that has a position, rotation, and links to a `M3Mesh`.
 
 ---

@@ -10,6 +10,7 @@ The `M3AppEngine` is the heart of the application. It manages:
 - **Main Loop**: Uses a Flutter Ticker to drive the update and render cycles.
 - **Scene Management**: Handles scene switching and lifecycle.
 - **Resource Management**: Integrates with `M3ResourceManager`.
+- **Physics Integration**: Manages the `M3OimoPhysics` instance (OimoPhysics).
 - **Input Routing**: Dispatches touch and keyboard events to the active scene.
 
 ### `M3RenderEngine`
@@ -34,7 +35,7 @@ An abstract base class for defining your 3D world:
 
 1. **Ticker Update**: Flutter signals a new frame.
 2. **Input Processing**: Input events are updated.
-3. **Physics Step**: `M3PhysicsEngine` simulates the next step (interpolated for smoothness).
+3. **Physics Step**: `M3OimoPhysics` simulates the next step (interpolated for smoothness).
 4. **Scene Update**: `activeScene.update()` is called for custom logic.
 5. **Render Shadow Map**: A depth-only pass for shadow casting lights.
 6. **Render Scene**:
