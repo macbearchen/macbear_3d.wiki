@@ -8,19 +8,22 @@
 ## 🌟 Key Features
 
 ### 🎨 Advanced Rendering
-- **Cascaded Shadow Maps (CSM)**: Professional-grade shadow rendering for large scenes.
+- **Cascaded Shadow Maps (CSM)**: Professional-grade shadow rendering with atlas-based mapping, featuring advanced **Hardware-Accelerated PCF** (up to 5x5 filtering).
 - **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting.
+- **Video Textures**: Hardware-accelerated video playback as textures via `ExternalOES` support.
 - **Skinned Mesh & Skeleton Animation**: Rigged models and complex animations in vertex shaders.
 - **Animation Transitions**: Native cross-fading support for smooth blending.
 - **Skybox & Environment Mapping**: Immersive backgrounds and reflections.
 
 ### ✍️ Dynamic 3D Geometry
 - **Native 3D Text Generation**: Custom TTF Parser and Ear-clipping Triangulation with hole support.
-- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, and **Height Fields** (terrain).
+- **Procedural Terrains**: Real-time terrain generation with noise-based heightmaps.
+- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, Cylinder, Capsule, etc.
 
 ### ⚙️ Engine Internals
 - **Scene Graph Architecture**: Entity-Component inspired transform hierarchy.
-- **Integrated Physics**: Deep integration with **M3OimoPhysics** for asynchronous simulation.
+- **Integrated Physics**: Abstract M3PhysicsEngine integration with **rapier_physics** for asynchronous simulation.
+- **BVH Support**: Native parser for Biovision Hierarchy (.bvh) motion capture data.
 - **glTF 2.0 Ready**: Standardized model loading with support for materials and skins.
 
 ## 📖 Navigation

@@ -4,17 +4,16 @@ Follow these steps to set up Macbear 3D in your Flutter environment.
 
 ## 📋 Prerequisites
 
-- **Flutter SDK**: Ensure you have a recent version of Flutter installed.
-- **Dart SDK**: Compatible with Dart 3.x.
-- **ANGLE Support**: The engine uses `flutter_angle` which relies on ANGLE for OpenGL ES 3.0 support.
+- **Flutter SDK**: Recent version of Flutter (Dart 3.x compatible).
+- **ANGLE Support**: The engine uses `flutter_angle` for OpenGL ES 3.0 support.
 
 ## ⚙️ Installation
 
 1. **Add Dependencies**:
-   Add the following to your `pubspec.yaml` (or ensure they are present):
+   Ensure your `pubspec.yaml` includes the core engine and necessary physics/math libraries:
    ```yaml
    dependencies:
-     macbear_3d: ^0.8.0
+     macbear_3d: ^0.9.0
    ```
 
 2. **Fetch Packages**:
@@ -24,7 +23,7 @@ Follow these steps to set up Macbear 3D in your Flutter environment.
 
 ## 🛠 Shader Generation
 
-Macbear 3D uses a custom Build Runner to bridge GLSL shaders and Dart code. This enables seamless management of shader uniforms and attributes.
+Macbear 3D uses a custom Build Runner to bridge GLSL shaders and Dart code. This is required for uniforms and attributes to work correctly.
 
 Run the following command to generate the necessary shader bridge code:
 ```bash
@@ -42,8 +41,11 @@ flutter run example/lib/main_all.dart
 ##  Platform Specifics
 
 ### iOS & macOS
-Ensure your entitlements are configured for network access if you plan to load models from URLs:
+Ensure your entitlements are configured for network access if loading models from URLs:
 - Enable `com.apple.security.network.client`.
+
+### Android
+Check that your `minSdkVersion` is compatible with `flutter_angle` (typically 21 or higher).
 
 ---
 [[Home]] | [[Core Architecture]]

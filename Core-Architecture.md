@@ -10,7 +10,6 @@ The `M3AppEngine` is the heart of the application. It manages:
 - **Main Loop**: Uses a Flutter Ticker to drive the update and render cycles.
 - **Scene Management**: Handles scene switching and lifecycle.
 - **Resource Management**: Integrates with `M3ResourceManager`.
-- **Physics Integration**: Manages the `M3OimoPhysics` instance (OimoPhysics).
 - **Input Routing**: Dispatches touch and keyboard events to the active scene.
 
 ### `M3RenderEngine`
@@ -24,10 +23,10 @@ An abstract base class for defining your 3D world:
 - **Camera & Light**: Every scene has at least one camera and a directional light with shadow support.
 - **Entity Management**: A collection of `M3Entity` objects.
 - **Update Logic**: Overridable `update(double delta)` for frame-by-frame logic.
-- **Rendering Hooks**: Methods to customize rendering of solid models, wireframes, and helpers.
+- **Rendering Hooks**: Methods to draw debug geometry (`renderDebug`), helpers like bounding boxes/lights (`renderHelper`), 2D overlays (`render2D`), and custom Flutter UI (`buildUI`).
 
 ### `M3Entity` & `Transform`
-- **Entity**: A node in the scene that has a `M3Mesh` and a `ReflectionProbe`.
+- **Entity**: A node in the scene that has a `M3Mesh` and can dynamically query its associated `M3ReflectionProbe` (registered in `M3RenderEngine.probes`).
 - **Transform**: Manages position, rotation (as `Quaternion`), and scale. It maintains the hierarchical world matrix.
 - **Bounding Volumes**: Automatic calculation of AABB and Bounding Spheres for frustum culling.
 
@@ -35,7 +34,7 @@ An abstract base class for defining your 3D world:
 
 1. **Ticker Update**: Flutter signals a new frame.
 2. **Input Processing**: Input events are updated.
-3. **Physics Step**: `M3OimoPhysics` simulates the next step (interpolated for smoothness).
+3. **Physics Step**: `M3PhysicsEngine` simulates the next step (interpolated for smoothness).
 4. **Scene Update**: `activeScene.update()` is called for custom logic.
 5. **Render Shadow Map**: A depth-only pass for shadow casting lights.
 6. **Render Scene**:
