@@ -59,18 +59,38 @@ Hardware-accelerated video rendering is supported via a specialized bridge:
 - **External OES**: Uses `M3ProgramExternalOES` to sample from hardware video decoders without copying data to standard textures.
 - **M3VideoBridge**: Provides a seamless interface for `video_player` integration into the 3D scene.
 
+## 🌫️ Fog Effect (`M3Fog`)
+
+The engine provides a built-in depth-based fog system configured via the **`M3Fog`** class:
+- **Camera-Facing Depth Fog**: Computes standard distance-based fog blending using near/far planes.
+- **Configurable Settings**: Customizable color and max depth range.
+- **Custom Clip Planes**: Supports custom bounding planes (e.g., opposite water surface normal) to enable realistic underwater tinting/shading during refraction rendering passes.
+- **Implementation**: Managed via the type-safe `M3FogShader` mixin wrapper, applying `FogFS.es3.glsl` logic.
+
+## 🌊 Water Effects & Planar Reflections
+
+Water rendering is fully integrated into the rendering pipeline:
+- **Dual-Layer Normal Flow**: Simulates complex moving water surfaces using animated UV translations of two normal map layers.
+- **Procedural Normal Map**: High-quality tileable water normal maps can be generated at runtime using `M3Texture.createWaterNormalMap(...)` with ridged Perlin noise and domain warping.
+- **Reflection & Refraction**: Uses custom planar render targets to generate reflection/refraction textures. Supports customizable render scaling (`setRenderScale`) for reflection/refraction passes to optimize performance.
+- **Oblique Clipping**: Automatically aligns custom clip planes to prevent rendering unwanted geometry above/below the water surface.
+- **TBN Calculations**: Computes custom tangent-space matrices (`setTBN`) in vertex/pixel shaders for accurate wave light distortion.
+
 ## 🌉 Shader Management
 
-Shaders are written in **GLSL** and managed via a custom bridge:
-1. **GLSL Source**: Located in `lib/src/shaders/`.
-2. **Build Runner**: `dart run build_runner build` generates Dart bridge classes.
-3. **Type-Safe Uniforms**: Generated code provides type-safe access to uniform locations.
+Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and compiled/bound through a modular design:
+1. **GLSL Source**: Written in standard ES3 GLSL (e.g., `PixelFS.es3.glsl`, `SkinningVS.es3.glsl`, `FogFS.es3.glsl`, `ShadowFS.es3.glsl`, `ShadowVS.es3.glsl`).
+2. **Build Runner**: `dart run build_runner build` generates Dart-embedded bindings (`.g.dart`).
+3. **Type-Safe Uniform Wrappers**: Dedicated, type-safe Dart mixin wrappers (`M3FogShader`, `M3LightingShader`, `M3ShadowShader`, and `M3WaterShader` under `lib/src/program/shader/`) encapsulate WebGL uniform bindings, matrix transformations (e.g. TBN, Fog plane transforms), and uniform value setters.
+4. **GPU Programs**: Streamlined subclasses of `M3Program` (e.g., `M3ProgramLighting`, `M3ProgramShadowmap`, `M3ProgramShadowCSM`, `M3ProgramWater`, `M3ProgramWaterCSM`) compile shader pairs and mix in the required shader wrappers to bind and execute draw calls.
 
-### Standard Shaders:
-- `M3ProgramLighting`: The main shader for lit scenes with PBR support.
-- `M3ProgramSkinning`: Extension for skeletal animations.
-- `M3ProgramSkybox`: Specialized shader for environment maps.
-- `M3ProgramExternalOES`: Used for video textures (YUV to RGB conversion).
+### Standard GPU Programs:
+- `M3ProgramLighting` (uses `M3LightingShader`, `M3FogShader`): Main program for lit/unlit materials with fog.
+- `M3ProgramShadow` (uses `M3ShadowShader`): Base shadow shader; implemented by `M3ProgramShadowmap` (single shadow map) and `M3ProgramShadowCSM` (Cascaded Shadow Maps).
+- `M3ProgramWater` (uses `M3WaterShader`, `M3FogShader`): Dedicated water render program integrating reflection, refraction, and wave flow. Supports CSM via `M3ProgramWaterCSM`.
+- `M3ProgramSkinning`: Handles vertex skinning for skeletal animations.
+- `M3ProgramSkybox`: Renders the environment map.
+- `M3ProgramExternalOES`: Renders video textures.
 
 ---
 [[Core Architecture]] | [[Geometry and Meshes]]

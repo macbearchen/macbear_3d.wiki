@@ -22,6 +22,7 @@ The default physics backend wraps **[Rapier](https://rapier.rs/)** via the `rapi
 - **State Interpolation**: Smooths visual positions between physics steps to prevent jitter.
 - **Gravity**: Defaults to `(0, 0, −9.81)` (Z-up convention), configurable on init.
 - **Null Backend**: `M3NoPhysicsEngine` can be used for scenes that don't require physics.
+- **Web Support (WASM)**: Web builds require copying `rapier.js` and `rapier_ffi.wasm` to your project's `web/` directory so the WebAssembly runner can resolve them at runtime.
 
 ### Rigid Body Types (`M3RigidBodyDesc`)
 

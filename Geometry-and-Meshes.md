@@ -10,7 +10,7 @@ The engine includes optimized builders for common 3D shapes:
 - **Torus**: Configurable ring geometry.
 - **Cylinder & Capsule**: Essential for character controllers and mechanical parts.
 - **Plane**: Standard quad with tiling support.
-- **Terrain**: Noise-based heightfields for landscapes via `M3TerrainGeom`.
+- **Terrain**: Noise-based heightfields or image-based heightmaps for landscapes via `M3TerrainGeom`. Supports standard 8-bit RGBA heightmaps (`fromHeightmapImage` and `fromHeightmapAsset`) as well as high-precision 16-bit grayscale PNG heightmaps (with custom IHDR chunk parsing) using bilinear interpolation for smooth, pixel-perfect elevations.
 
 Each primitive generates:
 - **Vertices, Normals, UVs, and Tangents**.
