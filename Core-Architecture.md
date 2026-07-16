@@ -20,7 +20,7 @@ Responsible for the actual OpenGL ES commands:
 
 ### `M3Scene`
 An abstract base class for defining your 3D world:
-- **Camera & Light**: Every scene has at least one camera and a directional light with shadow support.
+- **Camera & Lights**: Every scene has a camera, a primary directional light (`dirLight`) with shadow support, and a list of up to 8 point lights (`pointLights`).
 - **Entity Management**: A collection of `M3Entity` objects.
 - **Update Logic**: Overridable `update(double delta)` for frame-by-frame logic.
 - **Rendering Hooks**: Methods to draw debug geometry (`renderDebug`), helpers like bounding boxes/lights (`renderHelper`), 2D overlays (`render2D`), and custom Flutter UI (`buildUI`).
@@ -43,6 +43,12 @@ An abstract base class for defining your 3D world:
    - Reflection pass (additive).
 7. **Render 2D**: Sprites, text, and custom UI overlays.
 8. **Present**: `signalNewFrameAvailable()` informs Flutter the frame is ready.
+
+## 📝 Logging (`M3Log`)
+
+For developer convenience, the library includes a built-in static logger, `M3Log`, designed for formatted console diagnostics during development:
+- **Color-Coded Levels**: Levels include info, debug, warning, error, system, and highlight, each outputting with a unique ANSI color.
+- **Silent in Release**: Automatically logs only when in `kDebugMode` to avoid performance overhead in production.
 
 ---
 [[Getting Started]] | [[Rendering Pipeline]]

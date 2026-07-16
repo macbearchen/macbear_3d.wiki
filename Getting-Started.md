@@ -13,7 +13,7 @@ Follow these steps to set up Macbear 3D in your Flutter environment.
    Ensure your `pubspec.yaml` includes the core engine and necessary physics/math libraries:
    ```yaml
    dependencies:
-     macbear_3d: ^0.9.1
+     macbear_3d: ^0.9.3
    ```
 
 2. **Fetch Packages**:
@@ -36,6 +36,21 @@ The repository includes a variety of examples in `example/lib`. To see the full 
 
 ```bash
 flutter run example/lib/main_all.dart
+```
+
+## 📝 Logging & Debugging (`M3Log`)
+
+Macbear 3D includes a structured console logger `M3Log` (new in version `0.9.3`) to help with scene debugging:
+- **ANSI Colors**: Logs are outputted with distinct colors for each log level.
+- **kDebugMode-Only**: Logs are automatically compiled out/silenced in release mode.
+
+```dart
+M3Log.d('MyTag', 'Debug message');   // Cyan
+M3Log.i('MyTag', 'Info message');    // Green
+M3Log.w('MyTag', 'Warning');         // Yellow
+M3Log.e('MyTag', 'Error message');   // Bold Red
+M3Log.s('MyTag', 'System info');     // White
+M3Log.h('MyTag', 'Highlight');       // Yellow Highlight Background
 ```
 
 ##  Platform Specifics
