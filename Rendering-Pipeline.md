@@ -34,14 +34,15 @@ The engine implements Standard PBR for realistic material behavior:
 - **Image Based Lighting (IBL)**: Uses environment maps (Cubemaps) for ambient lighting and reflections based on the skybox.
 - **Microfacet Model**: Accurately simulates surface variations using metallic and roughness maps.
 
-## 💡 Lighting System (Directional & Point Lights)
+## 💡 Lighting System (Directional, Point & Spot Lights)
 
-Macbear 3D features a robust dynamic lighting system supporting directional and multiple localized point light sources:
+Macbear 3D features a robust dynamic lighting system supporting directional, localized point lights, and focused spotlights:
 - **Directional Light**: The scene contains a primary directional light (`M3DirectionalLight` accessible via `M3Scene.dirLight`) representing a distant light source (e.g., the sun). It supports Cascaded Shadow Mapping (CSM) for high-quality shadows.
 - **Point Lights**: Supports up to **8 point lights** (`M3PointLight` in `M3Scene.pointLights`) for localized illumination (e.g., bulbs, fires, torches).
-- **UE4 Attenuation Formula**: Point light attenuation uses Unreal Engine 4's windowed inverse-square formula (optimized in shader using squared distance and range) for realistic and smooth light falloff.
-- **Data Packing**: Point light positions and their squared ranges are packed and sent efficiently to the GPU.
-- **Visual Helpers**: Point lights provide built-in visual helpers: `drawBulb()` to render the light source bulb and `drawHelper()` to render the light's effective range sphere.
+- **Spot Lights**: Supports up to **8 spotlights** (`M3SpotLight` in `M3Scene.spotLights`) with directional cone illumination, inner/outer cutoffs, and attenuation (e.g., flashlights, searchlights, headlights).
+- **UE4 Attenuation Formula**: Light attenuation uses Unreal Engine 4's windowed inverse-square formula (optimized in shader using squared distance and range) for realistic and smooth falloff.
+- **Data Packing**: Point and spot light matrices/vectors are packed efficiently via `M3SpotLightManager` into GPU uniform arrays (`uSpotLights[8]`, `uSpotLightCount`).
+- **Visual Helpers**: Built-in visual helpers: `drawBulb()` / `drawHelper()` for point lights and cone mesh helpers for spotlights.
 
 ## 🌑 Cascaded Shadow Maps (CSM)
 

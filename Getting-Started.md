@@ -13,7 +13,7 @@ Follow these steps to set up Macbear 3D in your Flutter environment.
    Ensure your `pubspec.yaml` includes the core engine and necessary physics/math libraries:
    ```yaml
    dependencies:
-     macbear_3d: ^0.9.3
+     macbear_3d: ^0.10.0
    ```
 
 2. **Fetch Packages**:

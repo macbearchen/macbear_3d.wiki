@@ -10,6 +10,7 @@
 ### 🎨 Advanced Rendering
 - **Cascaded Shadow Maps (CSM)**: Professional-grade shadow rendering with atlas-based mapping, featuring advanced **Hardware-Accelerated PCF** (up to 5x5 filtering).
 - **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting.
+- **Dynamic Lighting**: 1 Directional Light, up to 8 Point Lights, and up to 8 **Spotlights** (`M3SpotLight`) with cone angles, direction vectors, and attenuation.
 - **Video Textures**: Hardware-accelerated video playback as textures via `ExternalOES` support.
 - **Skinned Mesh & Skeleton Animation**: Rigged models and complex animations in vertex shaders.
 - **Animation Transitions**: Native cross-fading support for smooth blending.
@@ -17,8 +18,8 @@
 
 ### ✍️ Dynamic 3D Geometry
 - **Native 3D Text Generation**: Custom TTF Parser and Ear-clipping Triangulation with hole support.
-- **Procedural Terrains**: Real-time terrain generation with noise-based heightmaps.
-- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, Cylinder, Capsule, etc.
+- **Procedural & Tiled Terrains**: Real-time terrain generation via `M3TiledTerrain` with dynamic LOD (32x32 -> 16x16 -> 8x8 -> 4x4) and seam stitching across adjacent tile boundaries.
+- **Mesh Manipulation**: Procedural geometry for Cube, Sphere, Torus, Cylinder, Capsule, Custom Lines (`M3LineGeom`), etc.
 
 ### ⚙️ Engine Internals
 - **Scene Graph Architecture**: Entity-Component inspired transform hierarchy.

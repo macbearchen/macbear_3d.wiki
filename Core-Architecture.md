@@ -20,7 +20,7 @@ Responsible for the actual OpenGL ES commands:
 
 ### `M3Scene`
 An abstract base class for defining your 3D world:
-- **Camera & Lights**: Every scene has a camera, a primary directional light (`dirLight`) with shadow support, and a list of up to 8 point lights (`pointLights`).
+- **Camera & Lights**: Every scene has a camera, a primary directional light (`dirLight`) with shadow support, up to 8 point lights (`pointLights`), and up to 8 spotlights (`spotLights` with `initSpotLights()`).
 - **Entity Management**: A collection of `M3Entity` objects.
 - **Update Logic**: Overridable `update(double delta)` for frame-by-frame logic.
 - **Rendering Hooks**: Methods to draw debug geometry (`renderDebug`), helpers like bounding boxes/lights (`renderHelper`), 2D overlays (`render2D`), and custom Flutter UI (`buildUI`).
