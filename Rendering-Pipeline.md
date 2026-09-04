@@ -44,12 +44,12 @@ Macbear 3D features a robust dynamic lighting system supporting directional, loc
 - **Data Packing**: Point and spot light matrices/vectors are packed efficiently via `M3SpotLightManager` into GPU uniform arrays (`uSpotLights[8]`, `uSpotLightCount`).
 - **Visual Helpers**: Built-in visual helpers: `drawBulb()` / `drawHelper()` for point lights and cone mesh helpers for spotlights.
 
-## 🌑 Cascaded Shadow Maps (CSM)
+## 🌑 Shadow Mapping (CSM & Spot Shadows)
 
-To eliminate perspective aliasing in large environments, Macbear 3D uses **Cascaded Shadow Maps**:
-- **Multipass Depth**: Renders multiple sub-frustums into a single shadow atlas.
-- **Atlas-based Mapping**: Efficiently packs multiple shadow levels (up to 4 cascades) for different distances.
-- **Advanced PCF**: Supports multiple Percentage Closer Filtering (PCF) modes for high-quality soft shadows.
+To eliminate perspective aliasing and deliver realistic shadows, Macbear 3D provides robust shadow rendering:
+- **Cascaded Shadow Maps (CSM)**: Renders multiple sub-frustums into a single shadow atlas for directional light, packing up to 4 cascades for different distance ranges.
+- **Spot Light Shadow Mapping**: Supports dedicated perspective shadow mapping for spotlights (`ENABLE_SPOT_SHADOW`).
+- **Shared PCF Kernel**: A shared, parameterized Percentage Closer Filtering routine (`ComputeShadowPCF`) in `ShadowFS.es3.glsl` services both directional CSM and spot shadows using CPU pre-computed texel sizes (`ShadowmapTexelSize`, `SpotShadowmapTexelSize`).
 
 ### Shadow Quality & PCF Modes
 The engine provides four levels of shadow filtering to balance performance and quality:
@@ -60,7 +60,7 @@ The engine provides four levels of shadow filtering to balance performance and q
 
 ### Hardware Acceleration
 Macbear 3D leverages **WebGL 2.0 / ES 3.0** hardware features to accelerate shadow sampling:
-- **`sampler2DShadow`**: Uses specialized shadow samplers in GLSL.
+- **`sampler2DShadow`**: Uses specialized shadow samplers in GLSL (`SamplerShadowmap`, `SamplerSpotShadowmap`).
 - **`COMPARE_REF_TO_TEXTURE`**: Enables hardware-level depth comparison and 2x2 bilinear PCF filtering in a single texture fetch, significantly improving both performance and visual smoothness.
 
 ## 🎥 Video Textures
