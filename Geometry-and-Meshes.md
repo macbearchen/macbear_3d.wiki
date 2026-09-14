@@ -10,7 +10,8 @@ The engine includes optimized builders for common 3D shapes:
 - **Torus**: Configurable ring geometry.
 - **Cylinder & Capsule**: Essential for character controllers and mechanical parts.
 - **Plane**: Standard quad with tiling support.
-- **Terrain & Tiled Terrain**: Real-time terrain generation via `M3TerrainGeom`, `M3HeightField.fromHeightmap`, `M3TerrainTileGeom`, and `M3TiledTerrain`. Supports chunked/tiled terrain rendering with dynamic Level-of-Detail (LOD) levels (32x32 -> 16x16 -> 8x8 -> 4x4) and boundary seam stitching to prevent T-junction gaps between adjacent tiles. Supports standard 8-bit RGBA heightmaps as well as high-precision 16-bit grayscale PNG heightmaps.
+- **Terrain & Tiled Terrain**: Real-time terrain generation via `M3TerrainGeom`, `M3HeightField.fromHeightmap`, `M3TerrainTileGeom`, and `M3TiledTerrain`. Supports chunked/tiled terrain rendering with dynamic Level-of-Detail (LOD) levels (32x32 -> 16x16 -> 8x8 -> 4x4) and boundary seam stitching to prevent T-junction gaps between adjacent tiles. Supports standard 8-bit RGBA heightmaps as well as high-precision 16-bit grayscale PNG heightmaps. **`M3HeightField.heightAt(x, y)`** provides bilinear-interpolated world-space height at any XY coordinate (returns `0` outside terrain bounds).
+- **Tiled Plane Mesh (`M3TiledPlaneMesh`)**: A tiled plane mesh with per-tile material builder and optional per-vertex height callback (`onVertex`). Includes `fromTotalSize` constructor and `getTileSubMesh` / `tyIndex` helpers; geometry is shared when no `onVertex` is provided.
 - **Line Geometry (`M3LineGeom`)**: Custom 3D line primitives for paths, debug lines, and wireframes.
 
 Each primitive generates:
