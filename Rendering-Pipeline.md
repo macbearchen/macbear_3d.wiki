@@ -6,33 +6,49 @@ Macbear 3D utilizes a modern, feature-rich rendering pipeline optimized for Open
 
 Instead of rendering entities immediately, the rendering engine processes scenes through **`M3RenderContext`**, which collects, culls, and categorizes draw calls:
 1. **Frustum Culling**: Entities outside the camera frustum are culled.
-2. **Queue Categorization**: Sub-meshes are distributed into specific queues based on material types:
-   - **`opaque`**: Opaque PBR and lit meshes, sorted front-to-back.
+2. **Queue Categorization**: Sub-meshes are distributed into specific queues based on material type and an **8-bit shader variant key** (alpha-test, normal-map, shadow-receive flags):
+   - **`opaque`**: Opaque PBR and lit meshes. Sorted by variant key first (to batch GPU program switches), then front-to-back within each variant.
+   - **`masked`**: Alpha-tested / cutout meshes (`M3AlphaMode.mask`), routed to dedicated masked shader programs (`programTextureMasked`, `programShadowMasked`, `programUnlitMasked`) with `#define ENABLE_ALPHA_TEST`.
    - **`unlit`**: Unlit textures (e.g., video textures using External OES shaders).
    - **`transparent`**: Blended transparent meshes, sorted back-to-front.
    - **`planarReflection`**: Surfaces configured for mirror reflections.
    - **`reflectionProbe`**: Objects receiving environment cubemap reflections.
 3. **Execution & Blending Passes**:
-   - **Main Pass**: Draws opaque, unlit, and transparent queues in order.
+   - **Depth Pre-Pass** *(optional)*: A depth-only draw of opaque + masked geometry that primes the depth buffer, enabling Early-Z to skip redundant fragment work in the full color pass.
+   - **Main Color Pass**: Draws opaque, masked, unlit, and transparent queues in order.
    - **Reflection Pass**: A secondary pass using specialized shaders (`M3ProgramSkyboxReflect`, `M3ProgramMirror`) to blend environmental and planar reflections on top of base geometry with customized depth/blending states.
    - **Optimization**: Capture and rendering passes for planar reflections and reflection probes are executed conditionally only if there are active objects in the queues needing them.
+4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, and `occlusionSubmeshes` counters for the debug overlay.
 
 ## 🎨 Material System (`M3Material`)
 
 The material system defines how surfaces interact with light. Key properties include:
-- **Diffuse**: Base color or texture (`texDiffuse`).
-- **Metallic**: Strength of the metallic effect (PBR).
-- **Roughness**: Surface microfacet roughness (PBR).
-- **Specular**: Color and intensity of highlights.
-- **Shininess**: Glossiness factor for traditional Blinn-Phong shading.
+- **Diffuse**: Base color or texture (`diffuseTexture`).
+- **Normal Map** (`normalTexture`): Tangent-space normal map texture. When set, the render queue records the mesh in `normalmapSubmeshes` and the shader variant key sets the `NORMAL_MAP` bit, selecting a program variant with `#define ENABLE_NORMAL_MAP`. Scale is controlled by `normalScale`.
+- **ORM Texture** (`ormTexture`): Packed Occlusion (R), Roughness (G), Metallic (B) texture bound to `GL_TEXTURE5` as `SamplerORM`. Modulates PBR GGX/Smith, Fresnel, and ambient-occlusion terms.
+- **Occlusion Strength** (`occlusionStrength`): Controls the AO blend factor sent as `uParamPBR.w`. At `1.0` the ORM occlusion channel is applied at full strength; at `0.0` AO is disabled. The global `renderEngine.options.useOcclusion` toggle overrides this to `0.0`.
+- **Metallic / Roughness**: PBR micro-facet parameters (also modulated by the ORM texture).
+- **Alpha Mode** (`alphaMode`): `opaque`, `blend`, or `mask`. Masked meshes go into the dedicated masked queue.
+- **Alpha Cutoff** (`alphaCutoff`): Threshold for `ENABLE_ALPHA_TEST` discard (default `0.5`).
+- **Double-Sided** (`doubleSided`): Disables face culling during draw; parsed automatically from glTF.
+- **Specular / Shininess**: Traditional Blinn-Phong parameters for non-PBR materials.
 - **Reflection**: Strength of the environmental reflection.
 
-## ✨ Physically Based Rendering (PBR) & IBL
+## ✨ Physically Based Rendering (PBR), IBL & Normal Mapping
 
 The engine implements Standard PBR for realistic material behavior:
 - **Energy Conservation**: Materials don't reflect more light than they receive.
 - **Image Based Lighting (IBL)**: Uses environment maps (Cubemaps) for ambient lighting and reflections based on the skybox.
-- **Microfacet Model**: Accurately simulates surface variations using metallic and roughness maps.
+- **Microfacet Model (GGX/Smith)**: Accurately simulates surface variations using metallic and roughness parameters, optionally modulated by the ORM packed texture.
+- **ORM Texture Sampling**: In `PixelFS.es3.glsl` / `ShadeLit` / `ShadeUnlit`, the shader samples `SamplerORM` and applies:
+  - `R` channel → Ambient Occlusion: `occlusion = clamp(1.0 + occlusionStrength * (orm.r - 1.0))` applied to diffuse and IBL ambient terms.
+  - `G` channel → Roughness multiplied by `uParamPBR.y`.
+  - `B` channel → Metallic multiplied by `uParamPBR.x`.
+- **Separate Directional Light Color** (`uLightColor`): Decoupled from surface diffuse for correct linear-colorspace PBR energy conservation.
+- **Tangent-Space Normal Mapping**: When `material.normalTexture` is set and `renderEngine.options.useNormalMap` is `true`:
+  1. The geometry provides per-vertex tangent vectors (computed in `M3Geom` / `M3GltfGeom`).
+  2. The vertex shader constructs a `mat3` TBN matrix (Tangent, Bitangent, Normal in world space).
+  3. The fragment shader reads `SamplerNormalMap`, unpacks the tangent-space normal, and multiplies by the TBN matrix to produce the world-space shading normal used in all lighting calculations.
 
 ## 💡 Lighting System (Directional, Point & Spot Lights)
 
@@ -85,6 +101,7 @@ Water rendering is fully integrated into the rendering pipeline:
 - **Reflection & Refraction**: Uses custom planar render targets to generate reflection/refraction textures. Supports customizable render scaling (`setRenderScale`) for reflection/refraction passes to optimize performance.
 - **Oblique Clipping**: Automatically aligns custom clip planes to prevent rendering unwanted geometry above/below the water surface.
 - **TBN Calculations**: Computes custom tangent-space matrices (`setTBN`) in vertex/pixel shaders for accurate wave light distortion.
+- **Water Specular Highlights**: Blinn-Phong specular term (`ENABLE_WATER_SPECULAR`) adds realistic sun glints on the water surface. Uses `uLightColor` (directional light color) and `uLightDir` for the half-vector calculation: `sf = pow(clamp(dot(H, N), 0.0, 1.0), 120.0)`. Enabled by default.
 
 ## 🌉 Shader Management
 
@@ -93,14 +110,31 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
 2. **Build Runner**: `dart run build_runner build` generates Dart-embedded bindings (`.g.dart`).
 3. **Type-Safe Uniform Wrappers**: Dedicated, type-safe Dart mixin wrappers (`M3FogShader`, `M3LightingShader`, `M3ShadowShader`, and `M3WaterShader` under `lib/src/program/shader/`) encapsulate WebGL uniform bindings, matrix transformations (e.g. TBN, Fog plane transforms), and uniform value setters.
 4. **GPU Programs**: Streamlined subclasses of `M3Program` (e.g., `M3ProgramLighting`, `M3ProgramShadowmap`, `M3ProgramShadowCSM`, `M3ProgramWater`, `M3ProgramWaterCSM`) compile shader pairs and mix in the required shader wrappers to bind and execute draw calls.
+5. **Dynamic Variant Compilation**: Program variants are compiled with `#define` flags injected before the GLSL source:
+   - `ENABLE_NORMAL_MAP` — per-pixel tangent-space normal mapping.
+   - `ENABLE_ALPHA_TEST` — masked face cutout (used by `programTextureMasked`, `programShadowMasked`, `programUnlitMasked`).
+   - `ENABLE_SHADOW_MAP` / `ENABLE_SHADOW_CSM_VS` / `ENABLE_SHADOW_CSM_FS` — shadow variants.
+   - `ENABLE_WATER_SPECULAR` — Blinn-Phong highlights on water (enabled by default).
+   - `ENABLE_POINT_LIGHTS` / `ENABLE_SPOT_LIGHTS` — multi-light variants.
 
 ### Standard GPU Programs:
 - `M3ProgramLighting` (uses `M3LightingShader`, `M3FogShader`): Main program for lit/unlit materials with fog.
+- `M3ProgramLightingNormalMap`: Variant of `M3ProgramLighting` compiled with `ENABLE_NORMAL_MAP` for tangent-space normal mapping.
 - `M3ProgramShadow` (uses `M3ShadowShader`): Base shadow shader; implemented by `M3ProgramShadowmap` (single shadow map) and `M3ProgramShadowCSM` (Cascaded Shadow Maps).
-- `M3ProgramWater` (uses `M3WaterShader`, `M3FogShader`): Dedicated water render program integrating reflection, refraction, and wave flow. Supports CSM via `M3ProgramWaterCSM`.
+- `M3ProgramWater` (uses `M3WaterShader`, `M3FogShader`): Dedicated water render program integrating reflection, refraction, wave flow, and specular. Supports CSM via `M3ProgramWaterCSM`.
+- `programTextureMasked` / `programShadowMasked` / `programUnlitMasked`: Masked face cutout variants compiled with `ENABLE_ALPHA_TEST`.
 - `M3ProgramSkinning`: Handles vertex skinning for skeletal animations.
 - `M3ProgramSkybox`: Renders the environment map.
 - `M3ProgramExternalOES`: Renders video textures.
+
+### Default Resource Textures (`M3Resources`):
+| Name | Size | Content |
+|---|---|---|
+| `texWhite` | 1×1 | White (diffuse default) |
+| `texBlack` | 1×1 | Black |
+| `texDefaultNormal` | 1×1 | Flat normal (0.5, 0.5, 1.0) |
+| `texDefaultORM` | 1×1 | White (AO=1, Roughness=1, Metallic=0) |
+| `texDefaultCubemap` | — | 1×1 cubemap fallback |
 
 ---
 [[Core Architecture]] | [[Geometry and Meshes]]

@@ -9,12 +9,17 @@
 
 ### 🎨 Advanced Rendering
 - **Cascaded Shadow Maps (CSM)**: Professional-grade shadow rendering with atlas-based mapping, featuring advanced **Hardware-Accelerated PCF** (up to 5x5 filtering).
-- **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting.
+- **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting, including packed **ORM texture** support (Occlusion/Roughness/Metallic in a single texture, `M3Material.ormTexture`).
+- **Tangent-Space Normal Mapping**: Full per-pixel normal mapping — geometry computes TBN tangent vectors; fragment shader samples `SamplerNormalMap` for high-fidelity surface detail on any mesh.
+- **Dynamic Shader Variant System**: 8-bit variant keys (alpha-test, normal-map, shadow-receive) sort the render queue to minimize GPU program switches per frame.
+- **Depth Pre-Pass**: Optional Early-Z depth pass reduces overdraw and improves performance on complex scenes.
 - **Dynamic Lighting**: 1 Directional Light, up to 8 Point Lights, and up to 8 **Spotlights** (`M3SpotLight`) with cone angles, direction vectors, and attenuation.
+- **Double-Sided & Masked (Cutout) Materials**: Automatic cull-face management for double-sided geometry and alpha-tested cutout rendering with configurable `alphaCutoff`.
 - **Video Textures**: Hardware-accelerated video playback as textures via `ExternalOES` support.
 - **Skinned Mesh & Skeleton Animation**: Rigged models and complex animations in vertex shaders.
 - **Animation Transitions**: Native cross-fading support for smooth blending.
 - **Skybox & Environment Mapping**: Immersive backgrounds and reflections.
+- **Water Specular Highlights**: Blinn-Phong specular highlights on the water surface, driven by the scene directional light (`uLightColor`).
 
 ### ✍️ Dynamic 3D Geometry
 - **Native 3D Text Generation**: Custom TTF Parser and Ear-clipping Triangulation with hole support.
