@@ -9,7 +9,7 @@
 
 ### 🎨 Advanced Rendering
 - **Cascaded Shadow Maps (CSM)**: Professional-grade shadow rendering with atlas-based mapping, featuring advanced **Hardware-Accelerated PCF** (up to 5x5 filtering).
-- **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting, including packed **ORM texture** support (Occlusion/Roughness/Metallic in a single texture, `M3Material.ormTexture`).
+- **PBR & IBL**: Standard Physically Based Rendering and Image Based Lighting, including packed **ORM texture** support (Occlusion/Roughness/Metallic in a single texture, `M3Material.ormTexture`) and **hardware sRGB color space conversion** (`GL_SRGB8_ALPHA8` and ASTC sRGB) for mathematically accurate linear-space lighting calculations.
 - **Tangent-Space Normal Mapping**: Full per-pixel normal mapping — geometry computes TBN tangent vectors; fragment shader samples `SamplerNormalMap` for high-fidelity surface detail on any mesh.
 - **Dynamic Shader Variant System**: 8-bit variant keys (alpha-test, normal-map, shadow-receive) sort the render queue to minimize GPU program switches per frame.
 - **Depth Pre-Pass**: Optional Early-Z depth pass reduces overdraw and improves performance on complex scenes.

@@ -27,7 +27,7 @@ Native 3D text generation with high control:
 ## 🤖 glTF 2.0 & OBJ Support
 
 For complex assets, the engine supports standard formats:
-- **glTF 2.0 (.gltf, .glb)**: Preserves hierarchy, materials (PBR metallic-roughness, ORM packed occlusion-roughness-metallic texture, normal maps with per-texture scale, alpha mode & cutoff, double-sided flag), vertex skinning/joints, and imports vertex tangents (or computes fallback tangents).
+- **glTF 2.0 (.gltf, .glb)**: Preserves hierarchy, materials (PBR metallic-roughness, ORM packed occlusion-roughness-metallic texture, sRGB diffuse/baseColor textures with hardware linear conversion, normal maps with per-texture scale, alpha mode & cutoff, double-sided flag), vertex skinning/joints, and imports vertex tangents (or computes fallback tangents).
 - **OBJ**: Lightweight support for legacy assets with basic material mapping.
 
 ## 📐 Mesh & Geometry Classes

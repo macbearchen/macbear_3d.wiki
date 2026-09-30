@@ -17,7 +17,7 @@ Instead of rendering entities immediately, the rendering engine processes scenes
    - **Depth Pre-Pass** *(optional)*: A depth-only draw of opaque + masked geometry that primes the depth buffer, enabling Early-Z to skip redundant fragment work in the full color pass.
    - **Main Color Pass**: Draws opaque, masked, unlit, and transparent queues in order.
    - **Reflection Pass**: A secondary pass using specialized shaders (`M3ProgramSkyboxReflect`, `M3ProgramMirror`) to blend environmental and planar reflections on top of base geometry with customized depth/blending states.
-   - **Optimization**: Capture and rendering passes for planar reflections and reflection probes are executed conditionally only if there are active objects in the queues needing them.
+   - **Optimization**: Capture and rendering passes for planar reflections and reflection probes are executed conditionally only if there are active objects in the queues needing them. Probes leverage `excludeEntities` set filtering directly during `prepareRenderQueue` to prevent self-reflection without post-cull queue mutation.
 4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, and `occlusionSubmeshes` counters for the debug overlay.
 
 ## 🎨 Material System (`M3Material`)
@@ -45,9 +45,13 @@ The engine implements Standard PBR for realistic material behavior:
   - `G` channel → Roughness multiplied by `uParamPBR.y`.
   - `B` channel → Metallic multiplied by `uParamPBR.x`.
 - **Separate Directional Light Color** (`uLightColor`): Decoupled from surface diffuse for correct linear-colorspace PBR energy conservation.
+- **sRGB Color Space Pipeline**:
+  - glTF diffuse and baseColor textures are automatically loaded with `isSRGB: true`.
+  - Compressed ASTC textures map to `COMPRESSED_SRGB8_ALPHA8_ASTC_*` and standard textures to `GL_SRGB8_ALPHA8`, ensuring hardware-accelerated sRGB-to-linear conversion upon texture sampling.
+  - Linear PBR calculations in `PixelFS.es3.glsl` receive pre-linearized diffuse colors directly, eliminating redundant manual gamma decoding in fragment shaders.
 - **Tangent-Space Normal Mapping**: When `material.normalTexture` is set and `renderEngine.options.useNormalMap` is `true`:
   1. The geometry provides per-vertex tangent vectors (computed in `M3Geom` / `M3GltfGeom`).
-  2. The vertex shader constructs a `mat3` TBN matrix (Tangent, Bitangent, Normal in world space).
+  2. The vertex shader constructs a `mat3` TBN matrix (Tangent, Bitangent, Normal in world space). Double-sided rendering appropriately aligns tangent and bitangent orientations.
   3. The fragment shader reads `SamplerNormalMap`, unpacks the tangent-space normal, and multiplies by the TBN matrix to produce the world-space shading normal used in all lighting calculations.
 
 ## 💡 Lighting System (Directional, Point & Spot Lights)
