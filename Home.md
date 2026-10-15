@@ -20,6 +20,8 @@
 - **Animation Transitions**: Native cross-fading support for smooth blending.
 - **Skybox & Environment Mapping**: Immersive backgrounds and reflections.
 - **Water Specular Highlights**: Blinn-Phong specular highlights on the water surface, driven by the scene directional light (`uLightColor`).
+- **HDR Rendering Pipeline**: All render targets (scene, bloom, composite) use `RGBA16F` — lighting stays in linear space throughout; tonemapping is deferred to the final composite pass.
+- **Bloom Post-Processing**: Physically-based bloom via `M3BloomPass` + `M3CompositePass`: UE4-style soft-knee bright-pass (Rec. 709 luminance), 5-tap Gaussian separable blur, and additive linear→sRGB composite.
 
 ### ✍️ Dynamic 3D Geometry
 - **Native 3D Text Generation**: Custom TTF Parser and Ear-clipping Triangulation with hole support.

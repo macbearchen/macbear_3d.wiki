@@ -40,7 +40,7 @@ The engine implements Standard PBR for realistic material behavior:
 - **Energy Conservation**: Materials don't reflect more light than they receive.
 - **Image Based Lighting (IBL)**: Uses environment maps (Cubemaps) for ambient lighting and reflections based on the skybox.
 - **Microfacet Model (GGX/Smith)**: Accurately simulates surface variations using metallic and roughness parameters, optionally modulated by the ORM packed texture.
-- **ORM Texture Sampling**: In `PixelFS.es3.glsl` / `ShadeLit` / `ShadeUnlit`, the shader samples `SamplerORM` and applies:
+- **ORM Texture Sampling**: In `PixelFS.es3.glsl` via `ShadeLitFactor`, the shader samples `SamplerORM` and applies:
   - `R` channel → Ambient Occlusion: `occlusion = clamp(1.0 + occlusionStrength * (orm.r - 1.0))` applied to diffuse and IBL ambient terms.
   - `G` channel → Roughness multiplied by `uParamPBR.y`.
   - `B` channel → Metallic multiplied by `uParamPBR.x`.
@@ -107,6 +107,44 @@ Water rendering is fully integrated into the rendering pipeline:
 - **TBN Calculations**: Computes custom tangent-space matrices (`setTBN`) in vertex/pixel shaders for accurate wave light distortion.
 - **Water Specular Highlights**: Blinn-Phong specular term (`ENABLE_WATER_SPECULAR`) adds realistic sun glints on the water surface. Uses `uLightColor` (directional light color) and `uLightDir` for the half-vector calculation: `sf = pow(clamp(dot(H, N), 0.0, 1.0), 120.0)`. Enabled by default.
 
+## 🌟 HDR Rendering Pipeline
+
+All intermediate render targets are allocated as **`RGBA16F`** (half-float HDR) so that lighting calculations stay in a true linear colour space end-to-end:
+
+| Target | Format | Mipmaps | Depth | Scale |
+|---|---|---|---|---|
+| `scene` | RGBA16F | ✗ | ✓ | 1.0× |
+| `mirror` | RGBA8 | ✓ | ✓ | 0.5× |
+| `reflection` | RGBA8 | ✗ | ✓ | 0.5× |
+| `refraction` | RGBA8 | ✗ | ✓ | 0.5× |
+| `bloom_ping` | RGBA16F | ✗ | ✗ | 0.5× |
+| `bloom_pong` | RGBA16F | ✗ | ✗ | 0.5× |
+| `composite` | RGBA16F | ✗ | ✗ | 1.0× |
+
+Tonemapping and gamma correction happen **only** in the final Composite pass, never in the per-material fragment shaders.
+
+## 🌸 Bloom Post-Processing (`M3BloomPass` + `M3CompositePass`)
+
+Bloom is implemented as a three-stage HDR post-process pipeline dispatched through `M3PostProcess`:
+
+1. **BrightPass** (`post/BrightPass.es3.frag`) — extracts highlights from the HDR scene target using Rec. 709 relative luminance with UE4-style quadratic soft-knee thresholding (`uThreshold`, `uSoftKnee`). Result is stored in `bloom_ping`.
+2. **Gaussian Blur ping-pong** (`post/Blur.es3.frag`) — runs multiple separable blur passes between `bloom_ping` ↔ `bloom_pong`. Each pass uses a 5-tap linear-sampled 9-tap Gaussian kernel controlled by `uTexelSize` and `uDirection`.
+3. **Composite** (`post/Composite.es3.frag`) — additively blends the blurred bloom (`bloom_pong`, unit 1) onto the HDR scene (`scene`, unit 0), then applies a power-2.2 gamma encode to produce the final sRGB output.
+
+```
+Scene (RGBA16F) ──▶ BrightPass ──▶ bloom_ping
+                                       │
+                              ◀── BlurH ◀── BlurV (N passes)
+                                       │
+Scene ───────────────────────▶ Composite ──▶ sRGB framebuffer
+```
+
+**`M3PostProcess` static API** (0.12.0):
+- `drawBrightPass(srcTex, {threshold, softKnee})` — runs the bright-pass filter.
+- `drawBlur(srcTex, dirX, dirY)` — runs one separable blur step; call twice (horizontal then vertical) per iteration.
+- `drawComposite(sceneTex, bloomTex, {bloomIntensity})` — final composite + gamma.
+- `drawFullscreen(tex, {program?})` — generic fullscreen blit, now accepts an optional program override.
+
 ## 🌉 Shader Management
 
 Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and compiled/bound through a modular design:
@@ -121,6 +159,12 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
    - `ENABLE_WATER_SPECULAR` — Blinn-Phong highlights on water (enabled by default).
    - `ENABLE_POINT_LIGHTS` / `ENABLE_SPOT_LIGHTS` — multi-light variants.
 
+**Post-process shaders** (no `#define` variants, compiled once):
+- `post/BrightPass.es3.frag` — HDR bright-pass / high-pass filter.
+- `post/Blur.es3.frag` — separable Gaussian blur.
+- `post/Composite.es3.frag` — additive HDR composite + sRGB gamma encode.
+- `post/Fullscreen.es3.frag` — simple fullscreen blit with gamma encode (used when bloom is disabled).
+
 ### Standard GPU Programs:
 - `M3ProgramLighting` (uses `M3LightingShader`, `M3FogShader`): Main program for lit/unlit materials with fog.
 - `M3ProgramLightingNormalMap`: Variant of `M3ProgramLighting` compiled with `ENABLE_NORMAL_MAP` for tangent-space normal mapping.
@@ -130,6 +174,7 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
 - `M3ProgramSkinning`: Handles vertex skinning for skeletal animations.
 - `M3ProgramSkybox`: Renders the environment map.
 - `M3ProgramExternalOES`: Renders video textures.
+- `programBrightPass` / `programBlur` / `programComposite`: Post-process programs managed by `M3PostProcess` for the HDR bloom pipeline.
 
 ### Default Resource Textures (`M3Resources`):
 | Name | Size | Content |
