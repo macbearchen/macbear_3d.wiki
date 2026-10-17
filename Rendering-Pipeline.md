@@ -120,30 +120,54 @@ All intermediate render targets are allocated as **`RGBA16F`** (half-float HDR) 
 | `bloom_ping` | RGBA16F | ✗ | ✗ | 0.5× |
 | `bloom_pong` | RGBA16F | ✗ | ✗ | 0.5× |
 | `composite` | RGBA16F | ✗ | ✗ | 1.0× |
+| `ldr_post` | RGBA8 | ✗ | ✗ | 1.0× |
+| `fxaa` | RGBA8 | ✗ | ✗ | 1.0× |
 
-Tonemapping and gamma correction happen **only** in the final Composite pass, never in the per-material fragment shaders.
+Tonemapping and gamma correction happen **only** in the final stage (Composite or Fullscreen pass), never in the per-material fragment shaders.
 
-## 🌸 Bloom Post-Processing (`M3BloomPass` + `M3CompositePass`)
+## 🌸 Post-Processing Pipeline (`M3BloomPass`, `M3CompositePass`, `M3FxaaPass`)
 
-Bloom is implemented as a three-stage HDR post-process pipeline dispatched through `M3PostProcess`:
+Post-processing passes operate on the HDR scene render target and are orchestrated via `M3ScenePass` and `M3PostProcess`:
 
 1. **BrightPass** (`post/BrightPass.es3.frag`) — extracts highlights from the HDR scene target using Rec. 709 relative luminance with UE4-style quadratic soft-knee thresholding (`uThreshold`, `uSoftKnee`). Result is stored in `bloom_ping`.
 2. **Gaussian Blur ping-pong** (`post/Blur.es3.frag`) — runs multiple separable blur passes between `bloom_ping` ↔ `bloom_pong`. Each pass uses a 5-tap linear-sampled 9-tap Gaussian kernel controlled by `uTexelSize` and `uDirection`.
-3. **Composite** (`post/Composite.es3.frag`) — additively blends the blurred bloom (`bloom_pong`, unit 1) onto the HDR scene (`scene`, unit 0), then applies a power-2.2 gamma encode to produce the final sRGB output.
+3. **Composite / Fullscreen Pass**:
+   - When Bloom is enabled: `Composite` (`post/Composite.es3.frag`) additively blends blurred bloom (`bloom_pong`, unit 1) onto the HDR scene (`scene`, unit 0).
+   - When Bloom is disabled: `Fullscreen` (`post/Fullscreen.es3.frag`) samples the HDR scene directly.
+   - Both passes apply unified exposure scaling, tonemapping curve, and power-2.2 gamma encoding.
+   - If FXAA is enabled, output renders into the intermediate LDR target `ldr_post`. Otherwise, it renders directly to the default framebuffer.
+4. **FXAA Anti-Aliasing** (`post/FXAA.es3.frag` via `M3FxaaPass`):
+   - Fast Approximate Anti-Aliasing post-process pass using luminance-based edge detection and sub-pixel antialiasing blending.
+   - When `useFxaa` is true, reads from `ldr_post` and renders the final anti-aliased image directly to the default framebuffer.
 
 ```
 Scene (RGBA16F) ──▶ BrightPass ──▶ bloom_ping
-                                       │
-                              ◀── BlurH ◀── BlurV (N passes)
-                                       │
-Scene ───────────────────────▶ Composite ──▶ sRGB framebuffer
+      │                                │
+      │                       ◀── BlurH ◀── BlurV (N passes)
+      ▼                                │
+Composite / Fullscreen ◀───────────────┘
+  (Tonemap + Gamma)
+      │
+      ├── (useFxaa == false) ──▶ Screen Framebuffer
+      │
+      └── (useFxaa == true)  ──▶ ldr_post (RGBA8) ──▶ FXAA ──▶ Screen Framebuffer
 ```
+
+### 🎨 Tonemapping Curves (`M3TonemapMode`)
+Tonemapping operators are unified in `post/glsl/Tonemap.es3.glsl`:
+- **`none` (0)**: Clamped linear exposure pass (`clamp(color * uExposure, 0.0, 1.0)`).
+- **`reinhard` (1)**: Classic Reinhard curve ($x / (1 + x)$).
+- **`aces` (2)**: ACES Filmic curve (Narkowicz fit).
+- **`filmic` (3)**: Uncharted 2 Filmic curve with white point scaling.
+- **`grayscale` (4)**: ACES tonemapped luminance via Rec. 709 coefficients.
+- **`khrPbrNeutral` (5)**: Official Khronos PBR Neutral tonemapper (`KHR_materials_pbrNeutral`) preserving color saturation and highlight detail without hue shifting. Default in `M3RenderOptions`.
 
 **`M3PostProcess` static API** (0.12.0):
 - `drawBrightPass(srcTex, {threshold, softKnee})` — runs the bright-pass filter.
 - `drawBlur(srcTex, dirX, dirY)` — runs one separable blur step; call twice (horizontal then vertical) per iteration.
-- `drawComposite(sceneTex, bloomTex, {bloomIntensity})` — final composite + gamma.
-- `drawFullscreen(tex, {program?})` — generic fullscreen blit, now accepts an optional program override.
+- `drawComposite(sceneTex, bloomTex, {bloomIntensity, tonemapMode, exposure})` — final composite with tonemap and gamma.
+- `drawFullscreen(tex, {program?, tonemapMode, exposure})` — fullscreen blit with tonemap and gamma.
+- `drawFxaa(srcTex)` — runs FXAA edge-detection anti-aliasing pass.
 
 ## 🌉 Shader Management
 
@@ -162,8 +186,10 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
 **Post-process shaders** (no `#define` variants, compiled once):
 - `post/BrightPass.es3.frag` — HDR bright-pass / high-pass filter.
 - `post/Blur.es3.frag` — separable Gaussian blur.
-- `post/Composite.es3.frag` — additive HDR composite + sRGB gamma encode.
-- `post/Fullscreen.es3.frag` — simple fullscreen blit with gamma encode (used when bloom is disabled).
+- `post/Composite.es3.frag` — additive HDR composite + sRGB gamma encode (with `Tonemap.es3.glsl`).
+- `post/Fullscreen.es3.frag` — simple fullscreen blit with gamma encode (with `Tonemap.es3.glsl`).
+- `post/FXAA.es3.frag` — Fast Approximate Anti-Aliasing filter.
+- `post/glsl/Tonemap.es3.glsl` — modular tonemapping functions appended to Composite & Fullscreen shaders.
 
 ### Standard GPU Programs:
 - `M3ProgramLighting` (uses `M3LightingShader`, `M3FogShader`): Main program for lit/unlit materials with fog.
@@ -174,7 +200,7 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
 - `M3ProgramSkinning`: Handles vertex skinning for skeletal animations.
 - `M3ProgramSkybox`: Renders the environment map.
 - `M3ProgramExternalOES`: Renders video textures.
-- `programBrightPass` / `programBlur` / `programComposite`: Post-process programs managed by `M3PostProcess` for the HDR bloom pipeline.
+- `programBrightPass` / `programBlur` / `programComposite` / `programFxaa`: Post-process programs managed by `M3PostProcess` for the HDR bloom, tonemapping, and FXAA pipeline.
 
 ### Default Resource Textures (`M3Resources`):
 | Name | Size | Content |
