@@ -44,6 +44,7 @@ Additional descriptor properties: `position`, `rotation`, `linearVelocity`, `ang
 | Cylinder | `M3ColliderDesc.cylinder(radius, halfHeight)` |
 | Cone | `M3ColliderDesc.cone(radius, halfHeight)` |
 | Capsule | `M3ColliderDesc.capsule(radius, halfHeight)` |
+| Trimesh (Heightfield) | `M3ColliderDesc.trimesh(vertices, indices)` |
 
 Collider properties: `friction`, `restitution`, `density`, `localPosition`, `localRotation`, `isSensor`.
 

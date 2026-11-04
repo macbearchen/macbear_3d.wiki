@@ -8,17 +8,20 @@ Instead of rendering entities immediately, the rendering engine processes scenes
 1. **Frustum Culling**: Entities outside the camera frustum are culled.
 2. **Queue Categorization**: Sub-meshes are distributed into specific queues based on material type and an **8-bit shader variant key** (alpha-test, normal-map, shadow-receive flags):
    - **`opaque`**: Opaque PBR and lit meshes. Sorted by variant key first (to batch GPU program switches), then front-to-back within each variant.
-   - **`masked`**: Alpha-tested / cutout meshes (`M3AlphaMode.mask`), routed to dedicated masked shader programs (`programTextureMasked`, `programShadowMasked`, `programUnlitMasked`) with `#define ENABLE_ALPHA_TEST`.
-   - **`unlit`**: Unlit textures (e.g., video textures using External OES shaders).
+   - **`masked`**: Alpha-tested / cutout meshes (`M3AlphaMode.mask`), routed to dedicated masked shader programs (`programTextureMasked`, `programShadowMasked`, `programDepthMasked`) with `#define ENABLE_ALPHA_TEST`.
    - **`transparent`**: Blended transparent meshes, sorted back-to-front.
    - **`planarReflection`**: Surfaces configured for mirror reflections.
    - **`reflectionProbe`**: Objects receiving environment cubemap reflections.
 3. **Execution & Blending Passes**:
    - **Depth Pre-Pass** *(optional)*: A depth-only draw of opaque + masked geometry that primes the depth buffer, enabling Early-Z to skip redundant fragment work in the full color pass.
-   - **Main Color Pass**: Draws opaque, masked, unlit, and transparent queues in order.
+   - **Main Color Pass**: Draws opaque, masked, and transparent queues in order.
+   - **Depth of Field (DoF) Pass** *(optional)*: Fullscreen pass (`M3DofPass`, `Dof.es3.frag`) executed in HDR space before bloom and tonemapping. Samples color and depth buffers using a 16-sample Vogel disk convolution with bilateral depth weighting.
+   - **Bloom Pass** *(optional)*: Bright-pass extraction (`BrightPass.es3.frag`) and 5-tap Gaussian separable ping-pong blur (`Blur.es3.frag`).
+   - **Composite / Tonemap Pass**: Merges HDR scene color and bloom, applying tonemapping curves (Reinhard, ACES Filmic, Uncharted 2, Grayscale, Khronos PBR Neutral) and exposure control.
+   - **FXAA Pass** *(optional)*: Applies Fast Approximate Anti-Aliasing (`M3FxaaPass`, `FXAA.es3.frag`) on the composite buffer before final screen presentation.
    - **Reflection Pass**: A secondary pass using specialized shaders (`M3ProgramSkyboxReflect`, `M3ProgramMirror`) to blend environmental and planar reflections on top of base geometry with customized depth/blending states.
    - **Optimization**: Capture and rendering passes for planar reflections and reflection probes are executed conditionally only if there are active objects in the queues needing them. Probes leverage `excludeEntities` set filtering directly during `prepareRenderQueue` to prevent self-reflection without post-cull queue mutation.
-4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, and `occlusionSubmeshes` counters for the debug overlay.
+4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, `occlusionSubmeshes`, `visiblePointLights`/`totalPointLights`, and `visibleSpotLights`/`totalSpotLights` counters for the debug overlay.
 
 ## 🎨 Material System (`M3Material`)
 
@@ -60,6 +63,8 @@ Macbear 3D features a robust dynamic lighting system supporting directional, loc
 - **Directional Light**: The scene contains a primary directional light (`M3DirectionalLight` accessible via `M3Scene.dirLight`) representing a distant light source (e.g., the sun). It supports Cascaded Shadow Mapping (CSM) for high-quality shadows.
 - **Point Lights**: Supports up to **8 point lights** (`M3PointLight` in `M3Scene.pointLights`) for localized illumination (e.g., bulbs, fires, torches).
 - **Spot Lights**: Supports up to **8 spotlights** (`M3SpotLight` in `M3Scene.spotLights`) with directional cone illumination, inner/outer cutoffs, and attenuation (e.g., flashlights, searchlights, headlights).
+- **Light Frustum Culling**: In `M3Camera`, point lights are tested by bounding sphere (`isPointLightVisible`), and spotlights are tested by cone corner plane separation (`isSpotLightVisible`). Off-screen lights are culled during queue preparation to save CPU/GPU cycles.
+- **Unified Light Uniforms**: Light counts are packed into `uLightCounts` (`uniform2iv`) and uploaded alongside pre-multiplied color intensity (`color * intensity`) and atlas shadow slot indices.
 - **UE4 Attenuation Formula**: Light attenuation uses Unreal Engine 4's windowed inverse-square formula (optimized in shader using squared distance and range) for realistic and smooth falloff.
 - **Data Packing**: Point and spot light matrices/vectors are packed efficiently via `M3SpotLightManager` into GPU uniform arrays (`uSpotLights[8]`, `uSpotLightCount`).
 - **Visual Helpers**: Built-in visual helpers: `drawBulb()` / `drawHelper()` for point lights and cone mesh helpers for spotlights.
@@ -89,11 +94,13 @@ Hardware-accelerated video rendering is supported via a specialized bridge:
 - **External OES**: Uses `M3ProgramExternalOES` to sample from hardware video decoders without copying data to standard textures.
 - **M3VideoBridge**: Provides a seamless interface for `video_player` integration into the 3D scene.
 
-## 🌫️ Fog Effect (`M3Fog`)
+## 🌫️ Fog Effect (`M3Fog`) & Atmospheric Scattering
 
 The engine provides a built-in depth-based fog system configured via the **`M3Fog`** class:
 - **Camera-Facing Depth Fog**: Computes standard distance-based fog blending using near/far planes.
-- **Configurable Settings**: Customizable color and max depth range.
+- **Forward Sun Glow & Scattering**: Enhanced in `FogFS.es3.glsl` with forward sun scattering (`pow5(dot(V, uLightDir))`) providing realistic atmospheric glow when looking towards the directional light source.
+- **Light Factor Modulation**: Fog colors dynamically reflect scene ambient and directional light illumination (`scene.ambient + scene.dirLight.color * 0.35`).
+- **Configurable Settings**: Customizable color, plane fog, and max depth range.
 - **Custom Clip Planes**: Supports custom bounding planes (e.g., opposite water surface normal) to enable realistic underwater tinting/shading during refraction rendering passes.
 - **Implementation**: Managed via the type-safe `M3FogShader` mixin wrapper, applying `FogFS.es3.glsl` logic.
 
@@ -102,7 +109,10 @@ The engine provides a built-in depth-based fog system configured via the **`M3Fo
 Water rendering is fully integrated into the rendering pipeline:
 - **Dual-Layer Normal Flow**: Simulates complex moving water surfaces using animated UV translations of two normal map layers.
 - **Procedural Normal Map**: High-quality tileable water normal maps can be generated at runtime using `M3Texture.createWaterNormalMap(...)` with ridged Perlin noise and domain warping.
+- **Shoreline Contact Foam**: Contact foam at water borders using scene depth texture comparisons, blended with surging wave splash animations (`enableFoam`, `foamDistance`, `foamFalloff`, `foamIntensity`, `foamColor`).
+- **Edge Distortion Reduction**: Depth-based refraction fade (`edgeDistortionDistance`) eliminates edge bleeding / ghosting artifacts near coastlines.
 - **Reflection & Refraction**: Uses custom planar render targets to generate reflection/refraction textures. Supports customizable render scaling (`setRenderScale`) for reflection/refraction passes to optimize performance.
+- **Scene Depth Binding**: Scene depth texture is bound to texture unit 7 for real-time contact foam and refraction depth evaluations.
 - **Oblique Clipping**: Automatically aligns custom clip planes to prevent rendering unwanted geometry above/below the water surface.
 - **TBN Calculations**: Computes custom tangent-space matrices (`setTBN`) in vertex/pixel shaders for accurate wave light distortion.
 - **Water Specular Highlights**: Blinn-Phong specular term (`ENABLE_WATER_SPECULAR`) adds realistic sun glints on the water surface. Uses `uLightColor` (directional light color) and `uLightDir` for the half-vector calculation: `sf = pow(clamp(dot(H, N), 0.0, 1.0), 120.0)`. Enabled by default.
