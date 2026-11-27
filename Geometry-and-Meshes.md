@@ -27,12 +27,14 @@ Native 3D text generation with high control:
 ## 🤖 glTF 2.0 & OBJ Support
 
 For complex assets, the engine supports standard formats:
-- **glTF 2.0 (.gltf, .glb)**: Preserves hierarchy, materials (PBR metallic-roughness, ORM packed occlusion-roughness-metallic texture, sRGB diffuse/baseColor textures with hardware linear conversion, normal maps with per-texture scale, alpha mode & cutoff, double-sided flag), vertex skinning/joints, and imports vertex tangents (or computes fallback tangents).
+- **glTF 2.0 (.gltf, .glb)**: Preserves hierarchy, materials (PBR metallic-roughness, ORM packed occlusion-roughness-metallic texture, sRGB diffuse/baseColor textures with hardware linear conversion, normal maps with per-texture scale, alpha mode & cutoff, double-sided flag), vertex skinning/joints, and imports vertex tangents (or computes fallback tangents). Supports chunked HTTP streaming model download with real-time progress callbacks (`M3DownloadProgressCallback`).
 - **OBJ**: Lightweight support for legacy assets with basic material mapping.
 
 ## 📐 Mesh & Geometry Classes
-- `M3Geom`: The raw vertex/index data buffer (VBO/EBO) with position, normal, UV, tangent, skinning weights, and color attributes.
+- `M3Geom`: The raw vertex/index data buffer (VBO/EBO) with position, normal, UV, tangent, skinning weights, and color attributes. Manages Vertex Array Objects (VAO) via `_setupVAO`, `_bindVertexAttributes`, and `_unbindVertexAttributes`. Index count is tracked via `indexCount`.
 - `M3Mesh`: Links a `M3Geom` with one or more `M3Material` (sub-meshes).
+- `M3InstancedMesh`: Entity subclass for GPU hardware instanced rendering. Manages per-instance transform matrices (3x4 affine layout) and per-instance colors (`setColorAt`, `getColorAt`, `colorsData`).
+- `M3InstanceBuffer`: Dynamic streaming instance buffer providing packed instance data for instanced draw calls.
 - `M3Entity`: A scene instance with transform (pos/rot/scale) and mesh reference.
 - `M3Node`: Base class for hierarchical transform nodes (Entities, Cameras, Lights, Joints).
 

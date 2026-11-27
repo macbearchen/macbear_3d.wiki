@@ -6,12 +6,13 @@ Macbear 3D utilizes a modern, feature-rich rendering pipeline optimized for Open
 
 Instead of rendering entities immediately, the rendering engine processes scenes through **`M3RenderContext`**, which collects, culls, and categorizes draw calls:
 1. **Frustum Culling**: Entities outside the camera frustum are culled.
-2. **Queue Categorization**: Sub-meshes are distributed into specific queues based on material type and an **8-bit shader variant key** (alpha-test, normal-map, shadow-receive flags):
+2. **Queue Categorization & Auto-Batching**: Sub-meshes are distributed into specific queues based on material type and an **8-bit shader variant key** (alpha-test, normal-map, shadow-receive flags):
    - **`opaque`**: Opaque PBR and lit meshes. Sorted by variant key first (to batch GPU program switches), then front-to-back within each variant.
    - **`masked`**: Alpha-tested / cutout meshes (`M3AlphaMode.mask`), routed to dedicated masked shader programs (`programTextureMasked`, `programShadowMasked`, `programDepthMasked`) with `#define ENABLE_ALPHA_TEST`.
    - **`transparent`**: Blended transparent meshes, sorted back-to-front.
    - **`planarReflection`**: Surfaces configured for mirror reflections.
    - **`reflectionProbe`**: Objects receiving environment cubemap reflections.
+   - **Automatic Batching (`M3RenderBatch`)**: Items sharing identical geometry, material, and shader variant key are automatically grouped into instanced batches using dynamic `M3InstanceBuffer` streaming.
 3. **Execution & Blending Passes**:
    - **Depth Pre-Pass** *(optional)*: A depth-only draw of opaque + masked geometry that primes the depth buffer, enabling Early-Z to skip redundant fragment work in the full color pass.
    - **Main Color Pass**: Draws opaque, masked, and transparent queues in order.
@@ -21,7 +22,15 @@ Instead of rendering entities immediately, the rendering engine processes scenes
    - **FXAA Pass** *(optional)*: Applies Fast Approximate Anti-Aliasing (`M3FxaaPass`, `FXAA.es3.frag`) on the composite buffer before final screen presentation.
    - **Reflection Pass**: A secondary pass using specialized shaders (`M3ProgramSkyboxReflect`, `M3ProgramMirror`) to blend environmental and planar reflections on top of base geometry with customized depth/blending states.
    - **Optimization**: Capture and rendering passes for planar reflections and reflection probes are executed conditionally only if there are active objects in the queues needing them. Probes leverage `excludeEntities` set filtering directly during `prepareRenderQueue` to prevent self-reflection without post-cull queue mutation.
-4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, `occlusionSubmeshes`, `visiblePointLights`/`totalPointLights`, and `visibleSpotLights`/`totalSpotLights` counters for the debug overlay.
+4. **Per-Frame Statistics**: `M3RenderContext.prepareRenderQueue` accumulates `submeshes`, `maskedSubmeshes`, `normalmapSubmeshes`, `occlusionSubmeshes`, `visiblePointLights`/`totalPointLights`, and `visibleSpotLights`/`totalSpotLights` counters, alongside `batchDrawCalls` in `M3RenderStats` for the debug overlay.
+
+## 🚀 GPU Instanced Rendering (`M3InstancedMesh` & `M3InstanceBuffer`)
+
+Macbear 3D features high-performance hardware GPU instancing via OpenGL ES 3.0:
+- **`M3InstancedMesh`**: Dedicated entity class representing multiple instances of a geometry. Manages per-instance transform matrices (3x4 affine layout: `instModelRow0..2`, locations 7–9) and optional per-instance RGBA colors (`instColor`, location 10) in a dynamic `Float32List`.
+- **Dynamic `M3InstanceBuffer`**: A unified dynamic GPU buffer with 16-float stride that streams instance transforms and colors to the GPU.
+- **Draw Call Efficiency**: Dispatches `drawElementsInstanced` / `drawArraysInstanced` with VAO attribute divisors set to 1, rendering tens of thousands of dynamic instances in a single GPU draw call.
+- **Automatic Auto-Batching**: Normal individual `M3Mesh` instances that share identical geometry and material are automatically batched into an `M3InstanceBuffer` pass during render queue preparation without requiring manual mesh instancing setup.
 
 ## 🎨 Material System (`M3Material`)
 
@@ -60,6 +69,7 @@ The engine implements Standard PBR for realistic material behavior:
 ## 💡 Lighting System (Directional, Point & Spot Lights)
 
 Macbear 3D features a robust dynamic lighting system supporting directional, localized point lights, and focused spotlights:
+- **World-Space Lighting Calculations**: All lighting calculations (specular, diffuse, attenuation, and fog) are executed in **world space** (`vWorldPos`, `vWorldNormal`, `uEyePos`), eliminating `uInvObjScale` transformation artifacts and simplifying vertex-to-fragment pipelines.
 - **Directional Light**: The scene contains a primary directional light (`M3DirectionalLight` accessible via `M3Scene.dirLight`) representing a distant light source (e.g., the sun). It supports Cascaded Shadow Mapping (CSM) for high-quality shadows.
 - **Point Lights**: Supports up to **8 point lights** (`M3PointLight` in `M3Scene.pointLights`) for localized illumination (e.g., bulbs, fires, torches).
 - **Spot Lights**: Supports up to **8 spotlights** (`M3SpotLight` in `M3Scene.spotLights`) with directional cone illumination, inner/outer cutoffs, and attenuation (e.g., flashlights, searchlights, headlights).
@@ -204,6 +214,7 @@ Shaders are written in **GLSL** (`.glsl` files under `lib/src/shaders/`) and com
 ### Standard GPU Programs:
 - `M3ProgramLighting` (uses `M3LightingShader`, `M3FogShader`): Main program for lit/unlit materials with fog.
 - `M3ProgramLightingNormalMap`: Variant of `M3ProgramLighting` compiled with `ENABLE_NORMAL_MAP` for tangent-space normal mapping.
+- `M3ProgramSimpleLighting`: Dedicated Gouraud-shaded program for untextured geometries (`SimpleLighting.es3.frag/.vert`).
 - `M3ProgramShadow` (uses `M3ShadowShader`): Base shadow shader; implemented by `M3ProgramShadowmap` (single shadow map) and `M3ProgramShadowCSM` (Cascaded Shadow Maps).
 - `M3ProgramWater` (uses `M3WaterShader`, `M3FogShader`): Dedicated water render program integrating reflection, refraction, wave flow, and specular. Supports CSM via `M3ProgramWaterCSM`.
 - `programTextureMasked` / `programShadowMasked` / `programUnlitMasked`: Masked face cutout variants compiled with `ENABLE_ALPHA_TEST`.

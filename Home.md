@@ -8,6 +8,11 @@
 ## 🌟 Key Features
 
 ### 🎨 Advanced Rendering
+- **GPU Instanced Rendering & Auto-Batching**: Full GPU hardware instancing via `M3InstancedMesh` and dynamic streaming `M3InstanceBuffer`. Renders tens of thousands of instances in a single draw call with per-instance 3x4 affine matrices and per-instance colors (`instColor`). Automatically batches items sharing identical geometry, material, and shader variant key in `M3RenderQueue` (`M3RenderBatch`).
+- **Vertex Array Object (VAO) Management**: Full VAO lifecycle management in `M3Geom` and standardized attribute locations across shaders (`locVertex`, `locColor`, `locNormal`, `locUV`, `locBoneIndex`, `locBoneWeight`, `locTangent`, `locInstModelRow0..2`, `locInstColor`), significantly minimizing driver state changes.
+- **Uniform Buffer Object (UBO) Foundations**: Added `M3UniformBuffer` class with uniform block lookup and binding across native (FFI/EGL) and Web (WebGL 2.0).
+- **Synchronous Texture Loading**: Migrated texture loading and decoding to `package:image` (`img.decodeImage`), eliminating UI thread async gaps during GPU uploads with direct RGBA decoding.
+- **World-Space Lighting Pipeline**: Lighting calculations migrated from object space to world space (`vWorldPos`, `vWorldNormal`, `uEyePos`), removing `uInvObjScale` dependencies.
 - **Post-Processing Pipeline**:
   - **Depth of Field (DoF)**: Fullscreen Vogel-disk bokeh blur (`M3DofPass`, `Dof.es3.frag`) with bilateral depth weighting.
   - **Physically-Based Bloom**: UE4-style bright-pass extraction, 5-tap Gaussian separable blur, and additive compositing with gamma correction (`M3BloomPass`, `M3CompositePass`).
@@ -41,7 +46,8 @@
 - **Scene Graph Architecture**: Entity-Component inspired transform hierarchy.
 - **Integrated Physics**: Abstract M3PhysicsEngine integration with **rapier_physics** for asynchronous simulation.
 - **BVH Support**: Native parser for Biovision Hierarchy (.bvh) motion capture data.
-- **glTF 2.0 Ready**: Standardized model loading with support for materials and skins.
+- **glTF 2.0 Ready**: Standardized model loading with support for materials, skins, and streaming HTTP downloads with progress callbacks (`M3DownloadProgressCallback`).
+- **Skeletal Animation CrossFade**: Smooth blending towards rest/bind pose via spherical linear interpolation (`_slerp`).
 
 ## 📖 Navigation
 

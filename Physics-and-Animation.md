@@ -85,6 +85,7 @@ The engine supports complex character animations through vertex skinning and hie
 
 ### Animation Blending
 - **Cross-fading**: Seamlessly transition between different animation states (e.g., smoothly blending from "Idle" to "Run").
+- **Bind Pose Cross-Fading**: Calling `crossFade` with an animation index < 0 smoothly transitions the character from the current animation clip back to the rest/bind pose using spherical linear interpolation (`_slerp`).
 - **Multiple Clips**: Load and switch between multiple animation clips on a single mesh.
 
 ### BVH Support
